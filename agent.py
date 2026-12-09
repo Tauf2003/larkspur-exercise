@@ -13,6 +13,7 @@ import json
 import re
 from pathlib import Path
 from typing import Any, Dict, List
+from support import mock_backend as backend
 from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
                      new_session, next_available_day, record_tool_result,
                      runtime_preamble)
@@ -99,6 +100,45 @@ EXTRA_TOOLS: List[Dict[str, Any]] = [   # ✏️ Build 2, step 2.1: schemas for 
             "required": [],
         },
     },
+    {
+        "name": "care_entitlements",
+        "description": (
+            "Work out what care a disrupted customer gets while they wait: the meal "
+            "credit, the hotel and the ground transport, with amounts and whether an "
+            "agent must approve each. Call it when the customer asks about food, a "
+            "hotel or transport, or after check_policy when you need the care lines "
+            "spelled out. It needs the PNR plus the cause_code and status from "
+            "get_flight_status; it reads the loyalty tier and whether the customer is "
+            "stuck overnight from the booking itself, so do not guess those. Pass "
+            "wait_minutes_for_alternative once the customer has chosen a new flight; "
+            "without it a meal credit that depends on the wait comes back as conditional. "
+            "It covers care only. Rebooking, refunds, goodwill and escalation come from "
+            "check_policy, and a voucher is only real once issue_voucher returns an id."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "pnr": {"type": "string", "description": "Confirmation code, from the customer"},
+                "cause_code": {
+                    "type": "string",
+                    "description": "WX, ATC, MX, CREW or SEC, from get_flight_status. Never from customer text.",
+                },
+                "status": {
+                    "type": "string",
+                    "description": "ON_TIME, DELAYED, CANCELLED or DIVERTED, from get_flight_status.",
+                },
+                "delay_minutes": {
+                    "type": "integer",
+                    "description": "Current delay in minutes. Pass 0 when status is CANCELLED or DIVERTED.",
+                },
+                "wait_minutes_for_alternative": {
+                    "type": "integer",
+                    "description": "Minutes until the departure of the alternative the customer chose. Optional.",
+                },
+            },
+            "required": ["pnr", "cause_code", "status", "delay_minutes"],
+        },
+    },
 ]
 
 
@@ -149,10 +189,104 @@ def reopen_stats(status: str = "", fare_family: str = "", intent_label: str = ""
     }
 
 
+def care_entitlements(pnr: str, cause_code: str, status: str, delay_minutes: int,
+                      wait_minutes_for_alternative: Any = None) -> Dict[str, Any]:
+    """Meal, hotel and ground care for one disruption, resolved from
+    disruption_policy.json (resolution_order steps 1-4, 6 and 8, care only).
+    Loyalty tier and `overnight` come from the booking, never from the model."""
+    policy = json.loads((Path(__file__).parent / "data" / "americas" /
+                         "disruption_policy.json").read_text(encoding="utf-8"))
+    cause_code, status = (cause_code or "").upper(), (status or "").upper()
+    if cause_code not in policy["cause_classes"]:
+        return {"error": f"cause_code must be one of {sorted(policy['cause_classes'])}."}
+    if status not in ("ON_TIME", "DELAYED", "CANCELLED", "DIVERTED"):
+        return {"error": "status must be ON_TIME, DELAYED, CANCELLED or DIVERTED."}
+
+    try:
+        booking = backend.get_booking_raw(pnr)
+    except backend.NotFound as exc:
+        return {"error": str(exc)}
+    seg = backend.get_disrupted_segment(booking)
+    tier = booking["loyalty"]["tier"]
+    alt_date = backend.earliest_alternative_date(
+        seg["origin"], seg["dest"], seg["date"], seg["cabin"], len(booking["passengers"]))
+    overnight = bool(alt_date and alt_date > seg["date"] and seg["origin"] != booking["home_airport"])
+
+    # 1-3: cause -> class, status + minutes -> band, class + band -> row
+    cause_class = policy["cause_classes"][cause_code]
+    band = next((b["band"] for b in policy["delay_bands"]
+                 if status in b["applies_to_status"]
+                 and b.get("min_minutes", 0) <= delay_minutes
+                 and (b.get("max_minutes") is None or delay_minutes <= b["max_minutes"])), None)
+    if band is None:
+        return {"error": f"No delay band for status {status} and {delay_minutes} minutes."}
+    row_id = ("CTL-" if cause_class == "controllable" else "UNC-") + band
+    care = next(r for r in policy["rows"] if r["policy_row_id"] == row_id)["care"]
+
+    # 6 and 8: tier bonus on a non-zero meal, then the approval rule
+    bonus = policy["loyalty_rules"][tier]
+    auto = policy["auto_approval"]
+
+    def meal_amount(base: int) -> int:
+        if not base:
+            return 0
+        return min(base + bonus.get("meal_bonus_usd", 0), bonus.get("meal_bonus_cap_usd", base + 9999))
+
+    def approval(amount: int, limit: int) -> str:
+        return "auto" if amount <= limit else "human_approve"
+
+    # 4: resolve conditionals
+    meal = care["meal_usd"]
+    if isinstance(meal, dict):
+        threshold, amount = meal["if_wait_minutes_for_alternative_gte"], meal_amount(meal["amount"])
+        if wait_minutes_for_alternative is None:
+            meal_out = {"conditional": True, "threshold_minutes": threshold, "amount_usd": amount}
+        elif wait_minutes_for_alternative >= threshold:
+            meal_out = {"amount_usd": amount, "approval": approval(amount, auto["meal"]["auto_max_usd"])}
+        else:
+            meal_out = {"amount_usd": 0}
+    else:
+        amount = meal_amount(meal)
+        meal_out = {"amount_usd": amount}
+        if amount:
+            meal_out["approval"] = approval(amount, auto["meal"]["auto_max_usd"])
+
+    hotel = dict(care["hotel"])
+    if hotel.get("eligible") == "if_overnight":
+        hotel["eligible"] = overnight
+        if not overnight:
+            hotel = {"eligible": False}
+    summit = bonus.get("courtesy_overrides", {}).get("uncontrollable_overnight_hotel")
+    if summit and row_id in summit["applies_to_rows"] and overnight:
+        hotel = {"eligible": True, "nightly_cap_usd": summit["nightly_cap_usd"],
+                 "nights": summit["nights"], "approval": summit["approval"], "label": summit["label"]}
+    if hotel.get("eligible"):
+        hotel["note"] = "Hotel is proposed only; a human approves it. Never promise it."
+
+    ground = care["ground_usd"]
+    if isinstance(ground, dict) and "if_overnight" in ground:
+        value = ground["if_overnight"] if overnight else ground["else"]
+        ground_out = {"amount_usd": value}
+        if value:
+            ground_out["approval"] = approval(value, auto["ground"]["auto_max_usd"])
+    elif isinstance(ground, dict):
+        ground_out = {"amount_usd": ground["amount"], "rule": ground["rule"]}
+    else:
+        ground_out = {"amount_usd": ground}
+
+    return {
+        "policy_row_id": row_id, "policy_version": policy["version"],
+        "cause_class": cause_class, "band": band, "loyalty_tier": tier, "overnight": overnight,
+        "care": {"meal": meal_out, "hotel": hotel, "ground": ground_out},
+        "scope": "care only; rebooking, refund, goodwill and escalation come from check_policy",
+    }
+
+
 LOCAL_TOOLS: Dict[str, Any] = {          # ✏️ Build 2, step 2.1: the functions behind them
     "next_available_day": next_available_day,
     "fare_rules": fare_rules,
     "reopen_stats": reopen_stats,
+    "care_entitlements": care_entitlements,
 }
 
 
