@@ -9,6 +9,8 @@ Where you edit:   grep -n '✏' agent.py   (six marks, one per place)
 Steps and gates:  https://anthropicpartnerbasecamp.bts.com/
 """
 from __future__ import annotations
+import re
+from pathlib import Path
 from typing import Any, Dict, List
 from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
                      new_session, next_available_day, record_tool_result,
@@ -36,9 +38,62 @@ EXTRA_TOOLS: List[Dict[str, Any]] = [   # ✏️ Build 2, step 2.1: schemas for 
             "required": ["origin", "dest", "date"],
         },
     },
+    {
+        "name": "fare_rules",
+        "description": (
+            "Return the Larkspur Customer Commitment and fare rules text behind an "
+            "entitlement decision, straight from the published Handbook excerpt. Call it "
+            "when a customer challenges an answer or asks why something is or is not "
+            "covered (hotel, meal credit, refund, rebooking window), so the reply can "
+            "quote the Handbook instead of paraphrasing it. It needs one section. It "
+            "returns that section's full text. It is reference reading, not an "
+            "entitlements decision: check_policy is still the source of truth for what "
+            "is owed, and nothing here is a promise."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "section": {
+                    "type": "string",
+                    "description": (
+                        "Which Handbook section to read: a number ('4' fare families, "
+                        "'5' when we delay/cancel/divert, '6' care while you wait, "
+                        "'7' what chat automation will not do) or words from its title."
+                    ),
+                },
+            },
+            "required": ["section"],
+        },
+    },
 ]
+
+
+def fare_rules(section: str) -> Dict[str, Any]:
+    """Return one Handbook section from fare_rules_excerpt.md, matched on its
+    number ('6') or on words from its title ('care while you wait')."""
+    path = Path(__file__).parent / "data" / "americas" / "fare_rules_excerpt.md"
+    sections, current = [], None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("### "):
+            current = {"heading": line[4:].strip(), "lines": []}
+            sections.append(current)
+        elif current is not None:
+            current["lines"].append(line)
+    labels = ", ".join(s["heading"] for s in sections)
+
+    query = re.sub(r"^section\s+", "", (section or "").strip().lower()).rstrip(".")
+    if not query:
+        return {"error": f"section is required. Available sections: {labels}."}
+    for s in sections:
+        number, _, title = s["heading"].partition(". ")
+        if query == number or query in title.lower():
+            return {"section": s["heading"], "text": "\n".join(s["lines"]).strip()}
+    return {"error": f"No section matches {section!r}. Available sections: {labels}."}
+
+
 LOCAL_TOOLS: Dict[str, Any] = {          # ✏️ Build 2, step 2.1: the functions behind them
     "next_available_day": next_available_day,
+    "fare_rules": fare_rules,
 }
 
 
