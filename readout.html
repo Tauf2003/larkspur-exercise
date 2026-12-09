@@ -38,12 +38,12 @@ th { background: #f4eee4; font-size: 12px; letter-spacing: .05em; text-transform
 .foot { color: #a2968b; font-size: 12px; margin-top: 40px; }
 </style><div class='page'>
 <h1>Agent <em>readout.</em></h1>
-<p class='sub'>Team Room 13 · 2026-12-09 18:28</p>
+<p class='sub'>Team Room 13 · 2026-12-09 18:36</p>
 <h2>Architecture: what the agent is</h2>
 <div class='strip'>
 <div class='stat'><b>19</b><span>tools offered</span></div>
-<div class='stat'><b>10</b><span>beyond the given 9</span></div>
-<div class='stat'><b>0</b><span>served over MCP</span></div>
+<div class='stat'><b>8</b><span>beyond the given 9</span></div>
+<div class='stat'><b>2</b><span>served over MCP</span></div>
 <div class='stat'><b>8</b><span>loop ceiling</span></div>
 <div class='stat'><b>1478</b><span>system prompt chars</span></div>
 <div class='stat'><b>0</b><span>tone addendum chars</span></div>
@@ -58,8 +58,8 @@ th { background: #f4eee4; font-size: 12px; letter-spacing: .05em; text-transform
 <tr><td><span class='pill'>issue_voucher</span></td><td>Issue a meal, ground, hotel, or goodwill voucher. Auto-approves within the policy&#x27;s threshold for that type; a</td><td>227</td><td></td></tr>
 <tr><td><span class='pill'>escalate_to_human</span></td><td>Hand this conversation to a human, with your reasoning attached. Use for groups, partner segments, unaccompani</td><td>220</td><td></td></tr>
 <tr><td><span class='pill'>send_confirmation</span></td><td>Send the customer a written confirmation (a message on file for the booking) of an action that has actually be</td><td>446</td><td></td></tr>
-<tr class='yours'><td><span class='pill'>next_available_day</span></td><td>Find the next possible flight day for a customer whose flight is delayed and who needs the next immediate flig</td><td>171</td><td><span class='pill you'>yours</span></td></tr>
-<tr class='yours'><td><span class='pill'>fare_rules</span></td><td>Return the Larkspur Customer Commitment and fare rules text behind an entitlement decision, straight from the </td><td>542</td><td><span class='pill you'>yours</span></td></tr>
+<tr class='yours'><td><span class='pill'>next_available_day</span></td><td>Answer the first question a cancelled or stranded Larkspur customer asks: what is the soonest day you can actu</td><td>628</td><td><span class='pill you'>via mcp</span></td></tr>
+<tr class='yours'><td><span class='pill'>fare_rules</span></td><td>Return the Larkspur Customer Commitment and fare rules text behind an entitlement decision, straight from the </td><td>578</td><td><span class='pill you'>via mcp</span></td></tr>
 <tr class='yours'><td><span class='pill'>reopen_stats</span></td><td>Look up how often past Larkspur chat customers contacted us again within 72 hours of a similar case, from a sm</td><td>651</td><td><span class='pill you'>yours</span></td></tr>
 <tr class='yours'><td><span class='pill'>care_entitlements</span></td><td>Work out what care a disrupted customer gets while they wait: the meal credit, the hotel and the ground transp</td><td>790</td><td><span class='pill you'>yours</span></td></tr>
 <tr class='yours'><td><span class='pill'>cause_in_plain_words</span></td><td>Get the approved customer-facing name for why a flight was disrupted, in the customer&#x27;s language. Call it befo</td><td>555</td><td><span class='pill you'>yours</span></td></tr>
@@ -69,7 +69,8 @@ th { background: #f4eee4; font-size: 12px; letter-spacing: .05em; text-transform
 <tr class='yours'><td><span class='pill'>hold_time_left</span></td><td>Say how many minutes are left on a seat hold you placed with hold_seat, or that the hold has expired or was al</td><td>508</td><td><span class='pill you'>yours</span></td></tr>
 <tr class='yours'><td><span class='pill'>what_automation_will_not_do</span></td><td>Return the list of things the chat assistant is not allowed to do and must hand to a person, straight from Sec</td><td>587</td><td><span class='pill you'>yours</span></td></tr>
 </table>
-<p class='sub'>local dispatch: <span class='pill you'>care_entitlements</span>, <span class='pill you'>cause_in_plain_words</span>, <span class='pill you'>departures_in_window</span>, <span class='pill you'>fare_rules</span>, <span class='pill you'>ground_stop_status</span>, <span class='pill you'>hold_time_left</span>, <span class='pill you'>next_available_day</span>, <span class='pill you'>reopen_stats</span>, <span class='pill you'>seats_left</span>, <span class='pill you'>what_automation_will_not_do</span></p>
+<p class='sub'>2 of those 19 tools are served by support/mcp_server.py, a separate program, and are tagged <span class='pill you'>via mcp</span> above. Claude cannot tell: same name, same description, same tokens.</p>
+<p class='sub'>local dispatch: <span class='pill you'>care_entitlements</span>, <span class='pill you'>cause_in_plain_words</span>, <span class='pill you'>departures_in_window</span>, <span class='pill you'>ground_stop_status</span>, <span class='pill you'>hold_time_left</span>, <span class='pill you'>reopen_stats</span>, <span class='pill you'>seats_left</span>, <span class='pill you'>what_automation_will_not_do</span></p>
 <h2>All five ticket types: what it did across the set</h2>
 <p class='sub'>python3 run.py --all · 2026-12-09T18:21:25</p>
 <div class='strip'>
@@ -89,46 +90,39 @@ th { background: #f4eee4; font-size: 12px; letter-spacing: .05em; text-transform
 <h2>The loop: one conversation, turn by turn</h2>
 <p class='sub'>Trace shown: one conversation, the last one you ran · trace: .workshop\last_trace.json</p>
 <div class='strip'>
-<div class='stat'><b>5</b><span>API turns</span></div>
-<div class='stat'><b>6</b><span>tool calls</span></div>
-<div class='stat'><b>39,878</b><span>tokens in</span></div>
-<div class='stat'><b>1,394</b><span>tokens out</span></div>
-<div class='stat'><b>15.2s</b><span>wall clock</span></div>
+<div class='stat'><b>4</b><span>API turns</span></div>
+<div class='stat'><b>5</b><span>tool calls</span></div>
+<div class='stat'><b>31,635</b><span>tokens in</span></div>
+<div class='stat'><b>933</b><span>tokens out</span></div>
+<div class='stat'><b>11.4s</b><span>wall clock</span></div>
 </div>
 <div class='turn'>
 <div class='hd'>Turn 1 → messages.create()</div>
 <div class='meta'>sent: 1 msg in context · 19 tools offered</div>
-<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: thinking, tool_use, tool_use · in 6,533 / out 172 · 1.7s</div>
+<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use, tool_use · in 6,791 / out 135 · 1.5s</div>
 <div class='tool'>⚙ lookup_booking({&quot;pnr&quot;: &quot;K7PQ2M&quot;, &quot;last_name&quot;: &quot;Marchetti&quot;})</div>
-<div class='tool'>⚙ what_automation_will_not_do({})</div>
+<div class='tool'>⚙ fare_rules({&quot;section&quot;: &quot;care while you wait&quot;})</div>
 </div>
 <div class='loopback'>↺ stop_reason=tool_use → results appended → loop continues</div>
 <div class='turn'>
 <div class='hd'>Turn 2 → messages.create()</div>
 <div class='meta'>sent: 3 msg in context · 19 tools offered</div>
-<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: thinking, tool_use · in 7,387 / out 136 · 1.6s</div>
+<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use · in 7,752 / out 81 · 1.3s</div>
 <div class='tool'>⚙ get_flight_status({&quot;flight_no&quot;: &quot;LK415&quot;, &quot;date&quot;: &quot;2025-05-08&quot;})</div>
 </div>
 <div class='loopback'>↺ stop_reason=tool_use → results appended → loop continues</div>
 <div class='turn'>
 <div class='hd'>Turn 3 → messages.create()</div>
 <div class='meta'>sent: 5 msg in context · 19 tools offered</div>
-<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use, tool_use · in 7,760 / out 208 · 1.6s</div>
+<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use, tool_use · in 8,070 / out 208 · 2.2s</div>
 <div class='tool'>⚙ check_policy({&quot;pnr&quot;: &quot;K7PQ2M&quot;, &quot;cause_code&quot;: &quot;WX&quot;, &quot;delay_minutes&quot;: 0, &quot;status&quot;: &quot;CANCELLED&quot;})</div>
 <div class='tool'>⚙ cause_in_plain_words({&quot;cause_code&quot;: &quot;WX&quot;, &quot;language&quot;: &quot;en&quot;})</div>
 </div>
 <div class='loopback'>↺ stop_reason=tool_use → results appended → loop continues</div>
-<div class='turn'>
+<div class='turn done'>
 <div class='hd'>Turn 4 → messages.create()</div>
 <div class='meta'>sent: 7 msg in context · 19 tools offered</div>
-<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: thinking, tool_use · in 8,712 / out 416 · 3.5s</div>
-<div class='tool'>⚙ escalate_to_human({&quot;pnr&quot;: &quot;K7PQ2M&quot;, &quot;reason&quot;: &quot;Customer requests (1) refund and (2) pet in cabin; both are handled by…)</div>
-</div>
-<div class='loopback'>↺ stop_reason=tool_use → results appended → loop continues</div>
-<div class='turn done'>
-<div class='hd'>Turn 5 → messages.create()</div>
-<div class='meta'>sent: 9 msg in context · 19 tools offered</div>
-<div class='meta'>← stop_reason=<b class='stopped'>end_turn</b> · blocks: thinking, text · in 9,486 / out 462 · 4.5s</div>
+<div class='meta'>← stop_reason=<b class='stopped'>end_turn</b> · blocks: text · in 9,022 / out 509 · 4.0s</div>
 </div>
 <p class='foot'>Generated by readout.py · Larkspur Airlines is a fictional training scenario · Confidential / do not distribute</p></div>
-<script type="application/json" id="evidence">{"generated": "2026-12-09T18:28:24", "pod": "Room 13", "banked_by": "Anindya", "banked": {"1.3": "99B-4D6", "1.4": "A31-F66", "1.2": "283-32E", "2.1": "D7F-32A", "2.2": "21C-A1F"}, "trace": {"turns": 5, "tool_calls": 6, "tool_names": ["lookup_booking", "what_automation_will_not_do", "get_flight_status", "check_policy", "cause_in_plain_words", "escalate_to_human"], "saw_thinking": true, "used_format": false, "used_tool_choice_none": false, "streamed": false, "deltas_seen": 0, "tokens": {"input": 39878, "output": 1394, "cache_read": 0, "cache_write": 0}, "cache_hit_ratio": null, "elapsed": 15.2}, "all_shapes": {"attempted": 5, "shapes": 5, "failed": 0, "resolved": 5, "turns": 20, "tool_calls": 21, "tokens_in": 128752, "tokens_out": 4861, "cache_read": 0, "unfinished": [], "errors": []}}</script>
+<script type="application/json" id="evidence">{"generated": "2026-12-09T18:36:24", "pod": "Room 13", "banked_by": "Anindya", "banked": {"1.3": "99B-4D6", "1.4": "A31-F66", "1.2": "283-32E", "2.1": "D7F-32A", "2.2": "21C-A1F"}, "trace": {"turns": 4, "tool_calls": 5, "tool_names": ["lookup_booking", "fare_rules", "get_flight_status", "check_policy", "cause_in_plain_words"], "saw_thinking": false, "used_format": false, "used_tool_choice_none": false, "streamed": false, "deltas_seen": 0, "tokens": {"input": 31635, "output": 933, "cache_read": 0, "cache_write": 0}, "cache_hit_ratio": null, "elapsed": 11.4}, "all_shapes": {"attempted": 5, "shapes": 5, "failed": 0, "resolved": 5, "turns": 20, "tool_calls": 21, "tokens_in": 128752, "tokens_out": 4861, "cache_read": 0, "unfinished": [], "errors": []}}</script>
