@@ -12,6 +12,7 @@ from __future__ import annotations
 import csv
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
 from support import mock_backend as backend
@@ -214,6 +215,61 @@ EXTRA_TOOLS: List[Dict[str, Any]] = [   # ✏️ Build 2, step 2.1: schemas for 
             },
             "required": ["flight_no", "date"],
         },
+    },
+    {
+        "name": "ground_stop_status",
+        "description": (
+            "Say whether an airport is under a ground stop or recovery metering right now, "
+            "how long it has been going and when it is expected to end, and which flights "
+            "the schedule feed ties to it. Call it when a customer asks why a flight is "
+            "held, whether a stop is still on, or how long it will last, before you tell "
+            "them anything about timing. It needs the three-letter airport code. 'Now' is "
+            "the sample data's own clock, not the real date. It reads the operations "
+            "remarks only: the end time is an estimate that can move, and an airport with "
+            "no remark returns 'none recorded', which is not proof there is none. It does "
+            "not explain a single flight's delay (get_flight_status) or decide what a "
+            "customer is owed (check_policy)."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "airport": {"type": "string", "description": "Three-letter airport code, e.g. DEN"},
+            },
+            "required": ["airport"],
+        },
+    },
+    {
+        "name": "hold_time_left",
+        "description": (
+            "Say how many minutes are left on a seat hold you placed with hold_seat, "
+            "or that the hold has expired or was already confirmed. Call it when a "
+            "customer is deciding and asks how long they have, or before you tell them "
+            "to confirm, so you never promise time that has run out. It needs the "
+            "hold_id that hold_seat returned. 'Now' is the sample data's own clock, which "
+            "does not advance during a session, so a fresh hold always shows its full "
+            "15 minutes. It only reads: it does not extend a hold or confirm anything."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "hold_id": {"type": "string", "description": "The hold_id from hold_seat, e.g. HOLD-3F9A1C"},
+            },
+            "required": ["hold_id"],
+        },
+    },
+    {
+        "name": "what_automation_will_not_do",
+        "description": (
+            "Return the list of things the chat assistant is not allowed to do and must "
+            "hand to a person, straight from Section 7 of the Handbook, plus what the "
+            "assistant does do. Call it when a customer asks for something you are unsure "
+            "you may do (a refund, a hotel, a group change, a pet, a minor, another "
+            "airline, a lost bag), before you promise anything. It takes no input and "
+            "returns the whole list; you match the customer's request against it. A "
+            "request that is not on the list is not permission: check_policy and "
+            "fare_rules still decide. It never performs the handoff; escalate_to_human does."
+        ),
+        "input_schema": {"type": "object", "properties": {}, "required": []},
     },
 ]
 
@@ -459,6 +515,135 @@ def seats_left(flight_no: str, date: str) -> Dict[str, Any]:
     return result
 
 
+def _fixture_now() -> datetime:
+    """The moment the sample data treats as 'now': fixture_clock in bookings.json."""
+    path = Path(__file__).parent / "data" / "americas" / "bookings.json"
+    return datetime.fromisoformat(json.loads(path.read_text(encoding="utf-8"))["fixture_clock"])
+
+
+def ground_stop_status(airport: str) -> Dict[str, Any]:
+    """Is there a ground stop / recovery metering at this airport at the fixture
+    clock? Read from flights.csv remarks; the stop window is parsed out of the
+    remark text ('ground stop 13:02-15:50 MDT')."""
+    code = (airport or "").strip().upper()
+    if len(code) != 3 or not code.isalpha():
+        return {"error": "airport must be a three-letter code, e.g. DEN."}
+    now = _fixture_now()
+    today = now.strftime("%Y-%m-%d")
+    path = Path(__file__).parent / "data" / "americas" / "flights.csv"
+    with open(path, encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+
+    # The stop belongs to the airport named right before the keyword:
+    # "DEN ground stop", "DEN GDP then ground stop", "DEN recovery metering".
+    # "held at BNA (DEN ground stop)" is a flight held at BNA FOR Denver's stop.
+    stop_at = re.compile(r"\b([A-Z]{3}) (?:GDP then ground stop|ground stop|recovery metering|GDP)\b")
+    today_rows = [r for r in rows if r["date"] == today and r["remarks"]]
+    hits = [r for r in today_rows if code in stop_at.findall(r["remarks"])]
+    held_for_other = [r for r in today_rows
+                      if re.search(rf"\b{code}\b", r["remarks"]) and r not in hits and stop_at.search(r["remarks"])]
+    result: Dict[str, Any] = {"airport": code, "now": now.isoformat(),
+                              "clock_note": "'now' is the sample data's fixture clock, not the real date."}
+    if held_for_other:
+        result["held_here_for_another_airports_stop"] = [
+            {"flight_no": r["flight_no"], "status": r["status"], "remark": r["remarks"]}
+            for r in held_for_other]
+    if not hits:
+        result.update(ground_stop=None,
+                      note=f"No ground stop or metering at {code} itself is recorded in the remarks. "
+                           "That is not proof there is none.")
+        return result
+
+    window = None
+    for r in hits:
+        found = re.search(r"ground stop (\d{2}):(\d{2})-(\d{2}):(\d{2})", r["remarks"])
+        if found:
+            h1, m1, h2, m2 = map(int, found.groups())
+            start = now.replace(hour=h1, minute=m1, second=0, microsecond=0)
+            end = now.replace(hour=h2, minute=m2, second=0, microsecond=0)
+            window = (start, end, r["remarks"])
+            break
+    if window:
+        start, end, source = window
+        active = start <= now < end
+        stop = {"active": active, "start": start.strftime("%H:%M"), "end": end.strftime("%H:%M"),
+                "source_remark": source}
+        if active:
+            stop["minutes_in"] = int((now - start).total_seconds() // 60)
+            stop["minutes_until_expected_end"] = int((end - now).total_seconds() // 60)
+        else:
+            stop["state"] = "not started yet" if now < start else "ended"
+    else:
+        stop = {"active": None, "note": "Remarks mention a stop or metering but give no start or end time."}
+
+    result["ground_stop"] = stop
+    result["flights_tied_to_it"] = [
+        {"flight_no": r["flight_no"], "route": f"{r['origin']}-{r['dest']}",
+         "sched_dep_local": r["sched_dep_local"], "status": r["status"],
+         "delay_min": int(r["delay_min"] or 0), "remark": r["remarks"]} for r in hits]
+    counts: Dict[str, int] = {}
+    for r in hits:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    result["counts_by_status"] = counts
+    result["note"] = "The expected end time is an estimate from operations remarks and can move."
+    return result
+
+
+def hold_time_left(hold_id: str) -> Dict[str, Any]:
+    """Minutes left on a seat hold from hold_seat, measured against the fixture
+    clock. Reads backend._holds; changes nothing."""
+    hold_id = (hold_id or "").strip().upper()
+    if not hold_id:
+        return {"error": "hold_id is required, e.g. the one hold_seat returned."}
+    now = _fixture_now()
+    base = {"hold_id": hold_id, "now": now.isoformat(),
+            "clock_note": "'now' is the fixture clock and does not advance in a session."}
+    hold = backend._holds.get(hold_id)
+    if hold is None:
+        if hold_id in backend._confirmed:
+            return {**base, "state": "confirmed", "note": "This hold was already confirmed; there is no time left to run."}
+        return {"error": f"No active hold {hold_id}. It was never placed here, or it has been used."}
+    expired = now > hold["expires_at"]
+    left = max(0.0, (hold["expires_at"] - now).total_seconds() / 60)
+    return {**base, "state": "expired" if expired else "active",
+            "minutes_left": round(left, 1), "expires_at": hold["expires_at"].isoformat(),
+            "option_id": hold["option_id"], "pnr": hold["pnr"],
+            "note": "Reading a hold changes nothing. The customer must press Confirm themselves."}
+
+
+def what_automation_will_not_do() -> Dict[str, Any]:
+    """Section 7 of fare_rules_excerpt.md as a list: what chat hands to people,
+    what the assistant does do. Matching a request to the list is left to the
+    model on purpose; a substring matcher got 'my bag is lost' and 'flight to the
+    moon' both wrong."""
+    path = Path(__file__).parent / "data" / "americas" / "fare_rules_excerpt.md"
+    lines, inside = [], False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("### "):
+            inside = line[4:].strip().startswith("7.")
+            heading = line[4:].strip() if inside else None
+            continue
+        if inside:
+            lines.append(line)
+    body = " ".join(" ".join(lines).split())
+    listed = re.search(r"^(.*?) are handled by people\.", body)
+    does = re.search(r"The assistant (.+?)\.", body)
+    if not listed:
+        return {"error": "Could not read Section 7 of the Handbook excerpt."}
+
+    items = []
+    for part in re.split(r",\s*(?:and\s+)?", listed.group(1)):
+        items.extend(p.strip() for p in part.split(" and ") if p.strip())
+    return {
+        "section": "7. What chat automation will not do",
+        "handled_by_people": items,
+        "assistant_does": [p.strip() for p in re.split(r",\s*(?:and\s+)?", does.group(1))] if does else [],
+        "rule": "Nothing is rebooked until the customer presses Confirm.",
+        "note": "A request that is not on this list is not permission: check_policy and fare_rules still decide.",
+        "source_text": body,
+    }
+
+
 LOCAL_TOOLS: Dict[str, Any] = {          # ✏️ Build 2, step 2.1: the functions behind them
     "next_available_day": next_available_day,
     "fare_rules": fare_rules,
@@ -467,6 +652,9 @@ LOCAL_TOOLS: Dict[str, Any] = {          # ✏️ Build 2, step 2.1: the functio
     "cause_in_plain_words": cause_in_plain_words,
     "departures_in_window": departures_in_window,
     "seats_left": seats_left,
+    "ground_stop_status": ground_stop_status,
+    "hold_time_left": hold_time_left,
+    "what_automation_will_not_do": what_automation_will_not_do,
 }
 
 
