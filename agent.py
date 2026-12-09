@@ -9,6 +9,7 @@ Where you edit:   grep -n '✏' agent.py   (six marks, one per place)
 Steps and gates:  https://anthropicpartnerbasecamp.bts.com/
 """
 from __future__ import annotations
+import csv
 import json
 import re
 from pathlib import Path
@@ -164,6 +165,32 @@ EXTRA_TOOLS: List[Dict[str, Any]] = [   # ✏️ Build 2, step 2.1: schemas for 
                 },
             },
             "required": ["cause_code"],
+        },
+    },
+    {
+        "name": "departures_in_window",
+        "description": (
+            "List the Larkspur flights between two airports on one date that leave inside "
+            "a time window, in departure order, with each flight's estimated departure, "
+            "status and seats left. Call it for questions about TIMES, such as 'anything "
+            "this evening' or 'is there a flight before noon', when the customer wants to "
+            "see what leaves between two hours rather than just the earliest day "
+            "(next_available_day) or a ranked set of rebooking options for their booking "
+            "(search_alternatives). It reads the schedule feed only. It holds nothing, "
+            "books nothing and counts seats for one passenger. Cancelled flights are "
+            "marked, not offered. Times are local to the departure airport."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "origin": {"type": "string", "description": "Origin airport code, from the booking"},
+                "dest": {"type": "string", "description": "Destination airport code, from the booking"},
+                "date": {"type": "string", "description": "YYYY-MM-DD, the local departure date to look at"},
+                "start_time": {"type": "string", "description": "HH:MM 24-hour, start of the window. Defaults to 00:00."},
+                "end_time": {"type": "string", "description": "HH:MM 24-hour, end of the window. Defaults to 23:59."},
+                "cabin": {"type": "string", "description": "Y or J. Counts that cabin's seats; leave out to show both."},
+            },
+            "required": ["origin", "dest", "date"],
         },
     },
 ]
@@ -329,12 +356,64 @@ def cause_in_plain_words(cause_code: str, language: str = "en") -> Dict[str, Any
     }
 
 
+def departures_in_window(origin: str, dest: str, date: str, start_time: str = "00:00",
+                         end_time: str = "23:59", cabin: str = "") -> Dict[str, Any]:
+    """Flights origin -> dest on one date whose ESTIMATED departure (scheduled time
+    plus delay_min) falls inside [start_time, end_time], from flights.csv."""
+    def minutes(hhmm: str) -> int:
+        hours, mins = hhmm.strip().split(":")
+        return int(hours) * 60 + int(mins)
+
+    try:
+        lo, hi = minutes(start_time or "00:00"), minutes(end_time or "23:59")
+    except ValueError:
+        return {"error": "start_time and end_time must be HH:MM, 24-hour, e.g. 17:30."}
+    if lo > hi:
+        return {"error": "start_time is after end_time; a window cannot cross midnight."}
+    cabin = (cabin or "").strip().upper()
+    if cabin not in ("", "Y", "J"):
+        return {"error": "cabin must be Y or J, or left out."}
+
+    path = Path(__file__).parent / "data" / "americas" / "flights.csv"
+    with open(path, encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    origin, dest = origin.strip().upper(), dest.strip().upper()
+
+    found = []
+    for row in rows:
+        if row["origin"] != origin or row["dest"] != dest or row["date"] != date.strip():
+            continue
+        est = minutes(row["sched_dep_local"]) + int(row["delay_min"] or 0)
+        if not lo <= est <= hi:
+            continue
+        seats = {"Y": int(row["seats_left_Y"]), "J": int(row["seats_left_J"])}
+        shown = {cabin: seats[cabin]} if cabin else seats
+        flying = row["status"] in ("ON_TIME", "DELAYED")
+        found.append({
+            "flight_no": row["flight_no"], "date": row["date"],
+            "sched_dep_local": row["sched_dep_local"],
+            "est_dep_local": f"{est // 60 % 24:02d}:{est % 60:02d}" if flying else None,
+            "sched_arr_local": row["sched_arr_local"],
+            "status": row["status"], "delay_min": int(row["delay_min"] or 0),
+            "seats_left": shown,
+            "bookable": flying and any(count > 0 for count in shown.values()),
+        })
+    found.sort(key=lambda f: (f["est_dep_local"] or f["sched_dep_local"]))
+    return {
+        "route": f"{origin}-{dest}", "date": date.strip(),
+        "window_local": f"{start_time or '00:00'}-{end_time or '23:59'}",
+        "count": len(found), "departures": found,
+        "note": "Schedule feed only: nothing is held or booked, and seats are counted for one passenger.",
+    }
+
+
 LOCAL_TOOLS: Dict[str, Any] = {          # ✏️ Build 2, step 2.1: the functions behind them
     "next_available_day": next_available_day,
     "fare_rules": fare_rules,
     "reopen_stats": reopen_stats,
     "care_entitlements": care_entitlements,
     "cause_in_plain_words": cause_in_plain_words,
+    "departures_in_window": departures_in_window,
 }
 
 
