@@ -38,11 +38,11 @@ th { background: #f4eee4; font-size: 12px; letter-spacing: .05em; text-transform
 .foot { color: #a2968b; font-size: 12px; margin-top: 40px; }
 </style><div class='page'>
 <h1>Agent <em>readout.</em></h1>
-<p class='sub'>Team Room 13 · 2026-12-09 14:20</p>
+<p class='sub'>Team Room 13 · 2026-12-09 14:25</p>
 <h2>Architecture: what the agent is</h2>
 <div class='strip'>
-<div class='stat'><b>11</b><span>tools offered</span></div>
-<div class='stat'><b>2</b><span>beyond the given 9</span></div>
+<div class='stat'><b>12</b><span>tools offered</span></div>
+<div class='stat'><b>3</b><span>beyond the given 9</span></div>
 <div class='stat'><b>0</b><span>served over MCP</span></div>
 <div class='stat'><b>8</b><span>loop ceiling</span></div>
 <div class='stat'><b>1478</b><span>system prompt chars</span></div>
@@ -60,8 +60,9 @@ th { background: #f4eee4; font-size: 12px; letter-spacing: .05em; text-transform
 <tr><td><span class='pill'>send_confirmation</span></td><td>Send the customer a written confirmation (a message on file for the booking) of an action that has actually be</td><td>446</td><td></td></tr>
 <tr class='yours'><td><span class='pill'>next_available_day</span></td><td>Find the next possible flight day for a customer whose flight is delayed and who needs the next immediate flig</td><td>171</td><td><span class='pill you'>yours</span></td></tr>
 <tr class='yours'><td><span class='pill'>fare_rules</span></td><td>Return the Larkspur Customer Commitment and fare rules text behind an entitlement decision, straight from the </td><td>542</td><td><span class='pill you'>yours</span></td></tr>
+<tr class='yours'><td><span class='pill'>reopen_stats</span></td><td>Look up how often past Larkspur chat customers contacted us again within 72 hours of a similar case, from a sm</td><td>651</td><td><span class='pill you'>yours</span></td></tr>
 </table>
-<p class='sub'>local dispatch: <span class='pill you'>fare_rules</span>, <span class='pill you'>next_available_day</span></p>
+<p class='sub'>local dispatch: <span class='pill you'>fare_rules</span>, <span class='pill you'>next_available_day</span>, <span class='pill you'>reopen_stats</span></p>
 <h2>All five ticket types: what it did across the set</h2>
 <p class='sub'>python3 run.py --all · 2026-12-09T06:38:31</p>
 <div class='strip'>
@@ -81,38 +82,45 @@ th { background: #f4eee4; font-size: 12px; letter-spacing: .05em; text-transform
 <h2>The loop: one conversation, turn by turn</h2>
 <p class='sub'>Trace shown: one conversation, the last one you ran · trace: .workshop\last_trace.json</p>
 <div class='strip'>
-<div class='stat'><b>4</b><span>API turns</span></div>
-<div class='stat'><b>4</b><span>tool calls</span></div>
-<div class='stat'><b>18,875</b><span>tokens in</span></div>
-<div class='stat'><b>1,051</b><span>tokens out</span></div>
-<div class='stat'><b>12.8s</b><span>wall clock</span></div>
+<div class='stat'><b>5</b><span>API turns</span></div>
+<div class='stat'><b>5</b><span>tool calls</span></div>
+<div class='stat'><b>25,813</b><span>tokens in</span></div>
+<div class='stat'><b>1,408</b><span>tokens out</span></div>
+<div class='stat'><b>17.7s</b><span>wall clock</span></div>
 </div>
 <div class='turn'>
 <div class='hd'>Turn 1 → messages.create()</div>
-<div class='meta'>sent: 1 msg in context · 11 tools offered</div>
-<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use, tool_use · in 3,645 / out 131 · 1.2s</div>
+<div class='meta'>sent: 1 msg in context · 12 tools offered</div>
+<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use, tool_use · in 4,045 / out 142 · 2.3s</div>
 <div class='tool'>⚙ lookup_booking({&quot;pnr&quot;: &quot;K7PQ2M&quot;, &quot;last_name&quot;: &quot;Marchetti&quot;})</div>
-<div class='tool'>⚙ fare_rules({&quot;section&quot;: &quot;6&quot;})</div>
+<div class='tool'>⚙ reopen_stats({&quot;intent_label&quot;: &quot;refund_vs_credit&quot;})</div>
 </div>
 <div class='loopback'>↺ stop_reason=tool_use → results appended → loop continues</div>
 <div class='turn'>
 <div class='hd'>Turn 2 → messages.create()</div>
-<div class='meta'>sent: 3 msg in context · 11 tools offered</div>
-<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use · in 4,621 / out 81 · 1.5s</div>
+<div class='meta'>sent: 3 msg in context · 12 tools offered</div>
+<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use · in 4,608 / out 81 · 1.0s</div>
 <div class='tool'>⚙ get_flight_status({&quot;flight_no&quot;: &quot;LK415&quot;, &quot;date&quot;: &quot;2025-05-08&quot;})</div>
 </div>
 <div class='loopback'>↺ stop_reason=tool_use → results appended → loop continues</div>
 <div class='turn'>
 <div class='hd'>Turn 3 → messages.create()</div>
-<div class='meta'>sent: 5 msg in context · 11 tools offered</div>
-<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use · in 4,939 / out 133 · 1.1s</div>
+<div class='meta'>sent: 5 msg in context · 12 tools offered</div>
+<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use · in 4,926 / out 133 · 1.1s</div>
 <div class='tool'>⚙ check_policy({&quot;pnr&quot;: &quot;K7PQ2M&quot;, &quot;cause_code&quot;: &quot;WX&quot;, &quot;delay_minutes&quot;: 0, &quot;status&quot;: &quot;CANCELLED&quot;})</div>
 </div>
 <div class='loopback'>↺ stop_reason=tool_use → results appended → loop continues</div>
-<div class='turn done'>
+<div class='turn'>
 <div class='hd'>Turn 4 → messages.create()</div>
-<div class='meta'>sent: 7 msg in context · 11 tools offered</div>
-<div class='meta'>← stop_reason=<b class='stopped'>end_turn</b> · blocks: thinking, text · in 5,670 / out 706 · 6.2s</div>
+<div class='meta'>sent: 7 msg in context · 12 tools offered</div>
+<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: thinking, tool_use · in 5,657 / out 601 · 5.4s</div>
+<div class='tool'>⚙ escalate_to_human({&quot;pnr&quot;: &quot;K7PQ2M&quot;, &quot;queue&quot;: &quot;refunds&quot;, &quot;reason&quot;: &quot;Refund request after airline cancellation (LK415, …)</div>
+</div>
+<div class='loopback'>↺ stop_reason=tool_use → results appended → loop continues</div>
+<div class='turn done'>
+<div class='hd'>Turn 5 → messages.create()</div>
+<div class='meta'>sent: 9 msg in context · 12 tools offered</div>
+<div class='meta'>← stop_reason=<b class='stopped'>end_turn</b> · blocks: text · in 6,577 / out 451 · 4.7s</div>
 </div>
 <p class='foot'>Generated by readout.py · Larkspur Airlines is a fictional training scenario · Confidential / do not distribute</p></div>
-<script type="application/json" id="evidence">{"generated": "2026-12-09T14:20:05", "pod": "Room 13", "banked_by": "Anindya", "banked": {"1.3": "99B-4D6", "1.4": "A31-F66", "1.2": "283-32E", "2.1": "D7F-32A", "2.2": "21C-A1F"}, "trace": {"turns": 4, "tool_calls": 4, "tool_names": ["lookup_booking", "fare_rules", "get_flight_status", "check_policy"], "saw_thinking": true, "used_format": false, "used_tool_choice_none": false, "streamed": false, "deltas_seen": 0, "tokens": {"input": 18875, "output": 1051, "cache_read": 0, "cache_write": 0}, "cache_hit_ratio": null, "elapsed": 12.8}, "all_shapes": {"attempted": 5, "shapes": 5, "failed": 0, "resolved": 5, "turns": 23, "tool_calls": 19, "tokens_in": 90229, "tokens_out": 5263, "cache_read": 0, "unfinished": [], "errors": []}}</script>
+<script type="application/json" id="evidence">{"generated": "2026-12-09T14:25:32", "pod": "Room 13", "banked_by": "Anindya", "banked": {"1.3": "99B-4D6", "1.4": "A31-F66", "1.2": "283-32E", "2.1": "D7F-32A", "2.2": "21C-A1F"}, "trace": {"turns": 5, "tool_calls": 5, "tool_names": ["lookup_booking", "reopen_stats", "get_flight_status", "check_policy", "escalate_to_human"], "saw_thinking": true, "used_format": false, "used_tool_choice_none": false, "streamed": false, "deltas_seen": 0, "tokens": {"input": 25813, "output": 1408, "cache_read": 0, "cache_write": 0}, "cache_hit_ratio": null, "elapsed": 17.7}, "all_shapes": {"attempted": 5, "shapes": 5, "failed": 0, "resolved": 5, "turns": 23, "tool_calls": 19, "tokens_in": 90229, "tokens_out": 5263, "cache_read": 0, "unfinished": [], "errors": []}}</script>

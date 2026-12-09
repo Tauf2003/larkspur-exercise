@@ -9,6 +9,7 @@ Where you edit:   grep -n '✏' agent.py   (six marks, one per place)
 Steps and gates:  https://anthropicpartnerbasecamp.bts.com/
 """
 from __future__ import annotations
+import json
 import re
 from pathlib import Path
 from typing import Any, Dict, List
@@ -65,6 +66,39 @@ EXTRA_TOOLS: List[Dict[str, Any]] = [   # ✏️ Build 2, step 2.1: schemas for 
             "required": ["section"],
         },
     },
+    {
+        "name": "reopen_stats",
+        "description": (
+            "Look up how often past Larkspur chat customers contacted us again within "
+            "72 hours of a similar case, from a small sample of 8 anonymised transcripts. "
+            "Call it when deciding whether to tell the customer exactly what happens next "
+            "(for example that a confirmation email or refund reference will follow), "
+            "because most repeat contacts came from a promised follow-up that never "
+            "arrived. Filter by fare family, disruption status or intent; leave all "
+            "filters empty for the whole sample. Returns how many matched, how many "
+            "reopened, the rate, and the recorded reasons. It is a small sample, so "
+            "never quote the rate to the customer as a promise or a probability."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "description": "Disruption status: CANCELLED or DELAYED. Optional.",
+                },
+                "fare_family": {
+                    "type": "string",
+                    "description": "Basic, Main or Main Plus, from the booking. Optional.",
+                },
+                "intent_label": {
+                    "type": "string",
+                    "description": ("What the customer asked for, e.g. rebook_after_cancellation, "
+                                    "refund_vs_credit, compensation_hotel_request. Optional."),
+                },
+            },
+            "required": [],
+        },
+    },
 ]
 
 
@@ -91,9 +125,34 @@ def fare_rules(section: str) -> Dict[str, Any]:
     return {"error": f"No section matches {section!r}. Available sections: {labels}."}
 
 
+def reopen_stats(status: str = "", fare_family: str = "", intent_label: str = "") -> Dict[str, Any]:
+    """Reopen rate (contact again within 72h) over transcripts_sample.jsonl,
+    optionally filtered. Matching is case-insensitive and exact."""
+    path = Path(__file__).parent / "data" / "americas" / "transcripts_sample.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    filters = {"status": status, "fare_family": fare_family, "intent_label": intent_label}
+
+    def value(row, key):
+        return (row["disruption"].get("status") if key == "status" else row.get(key)) or ""
+
+    matched = [r for r in rows
+               if all(not want or value(r, key).lower() == want.strip().lower()
+                      for key, want in filters.items())]
+    reopened = [r for r in matched if r.get("reopened_within_72h")]
+    return {
+        "filters": {k: v for k, v in filters.items() if v},
+        "matched": len(matched),
+        "reopened": len(reopened),
+        "rate": round(len(reopened) / len(matched), 2) if matched else None,
+        "reasons": [r.get("reopen_reason", "") for r in reopened],
+        "caveat": f"Sample of {len(rows)} anonymised transcripts (Jan-Feb 2025), not a measured rate.",
+    }
+
+
 LOCAL_TOOLS: Dict[str, Any] = {          # ✏️ Build 2, step 2.1: the functions behind them
     "next_available_day": next_available_day,
     "fare_rules": fare_rules,
+    "reopen_stats": reopen_stats,
 }
 
 
