@@ -65,19 +65,17 @@ def run_agent(pnr: str, last_name: str, message: str) -> str:            # ✏�
         thinking={"type": "adaptive"}, tools=tools, messages=messages,
     )
 
-    answer = ""
     turns = 1
     while response.stop_reason == "tool_use" and turns < MAX_TOOL_CALLS:
-        messages.append({"role": "assistant", "content": text_of(response)})
+        messages.append({"role": "assistant", "content": response.content})
         messages.append({"role": "user", "content": tool_results(response)})
-        answer = text_of(response)
         response = client.messages.create(
             model=MODEL, max_tokens=4096, system=runtime_preamble() + SYSTEM_PROMPT + TONE_ADDENDUM,
             thinking={"type": "adaptive"}, tools=tools, messages=messages,
         )
         turns += 1
 
-    return answer
+    return text_of(response)
 
 
 def tool_list() -> List[Dict[str, Any]]:                   # ✏️ Build 2, step 2.2
@@ -119,17 +117,26 @@ def build_tools() -> List[Dict[str, Any]]:                 # ✏️ Build 1, ste
                 "type": "object",
                 "properties": {
                     "flight_no": {"type": "string"},
-                    "date": {"type": "string", "description": "MM/DD/YYYY"},
+                    "date": {"type": "string", "description": "Local departure date of the flight, ISO format YYYY-MM-DD (e.g. 2025-05-08). Not MM/DD/YYYY."},
                 },
                 "required": ["flight_no", "date"],
             },
         },
         {
             "name": "search_alternatives",
-            "description": "search",
+            "description": (
+                "List ranked rebooking options for the customer's disrupted segment: nonstop "
+                "Larkspur flights on the same route with enough seats for everyone on the "
+                "booking, excluding the disrupted flight. Each option has an option_id, "
+                "flights, date, times, seats left and live status. Use it once a flight is "
+                "confirmed cancelled, diverted or badly delayed, to show the customer their "
+                "choices. Needs only the PNR; origin, destination, date, cabin and party "
+                "size come from the booking. Read-only: it does not hold or book anything. "
+                "Pass the chosen option_id to hold_seat or check_policy."
+            ),
             "input_schema": {
                 "type": "object",
-                "properties": {"pnr": {"type": "string"}},
+                "properties": {"pnr": {"type": "string", "description": "6-character confirmation code, e.g. K7PQ2M"}},
                 "required": ["pnr"],
             },
         },
@@ -159,10 +166,20 @@ def build_tools() -> List[Dict[str, Any]]:                 # ✏️ Build 1, ste
         },
         {
             "name": "hold_seat",
-            "description": "Place a 15-minute hold on one alternative. Reversible. It simply expires.",
+            "description": (
+                "Place a 15-minute hold on one rebooking option the customer has picked. "
+                "Use it only after search_alternatives has returned options and the customer "
+                "has chosen one; never hold speculatively. Reversible: the hold simply "
+                "expires and nothing is booked or charged. Returns a hold_id, which "
+                "confirm_rebooking needs later. A hold is not a rebooking: the customer "
+                "must still press Confirm themselves."
+            ),
             "input_schema": {
                 "type": "object",
-                "properties": {"option_id": {"type": "string"}, "pnr": {"type": "string"}},
+                "properties": {
+                    "option_id": {"type": "string", "description": "The option_id of the chosen option, exactly as returned by search_alternatives (e.g. OPT-LK417-0508-Y)"},
+                    "pnr": {"type": "string", "description": "6-character confirmation code of the booking being rebooked"},
+                },
                 "required": ["option_id", "pnr"],
             },
         },
@@ -215,10 +232,20 @@ def build_tools() -> List[Dict[str, Any]]:                 # ✏️ Build 1, ste
         },
         {
             "name": "send_confirmation",
-            "description": "Send the customer a written confirmation of what was just done. Benign.",
+            "description": (
+                "Send the customer a written confirmation (a message on file for the booking) "
+                "of an action that has actually been completed: a confirmed rebooking, an "
+                "issued voucher, or an escalation to a human. Use it after that action's tool "
+                "has returned success, never before and never for something only offered or "
+                "held. State only what the tool results showed. Low-risk, but it cannot be "
+                "unsent, so do not send it to repeat information already given in chat."
+            ),
             "input_schema": {
                 "type": "object",
-                "properties": {"pnr": {"type": "string"}, "message": {"type": "string"}},
+                "properties": {
+                    "pnr": {"type": "string", "description": "6-character confirmation code of the booking the message is about"},
+                    "message": {"type": "string", "description": "The confirmation text for the customer: what was done, with ids from the tool results (e.g. flight, voucher or hold ids)"},
+                },
                 "required": ["pnr", "message"],
             },
         },
