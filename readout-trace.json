@@ -4,20 +4,20 @@
   "tool_names": [
     "lookup_booking",
     "get_flight_status",
-    "check_policy",
-    "care_entitlements"
+    "cause_in_plain_words",
+    "check_policy"
   ],
-  "saw_thinking": true,
+  "saw_thinking": false,
   "used_format": false,
   "used_tool_choice_none": false,
   "streamed": false,
   "deltas_seen": 0,
   "tokens": {
-    "input": 21352,
-    "output": 1111,
+    "input": 22266,
+    "output": 731,
     "cache_read": 0,
     "cache_write": 0
   },
   "cache_hit_ratio": null,
-  "elapsed": 12.6
+  "elapsed": 10.7
 }

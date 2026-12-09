@@ -38,11 +38,11 @@ th { background: #f4eee4; font-size: 12px; letter-spacing: .05em; text-transform
 .foot { color: #a2968b; font-size: 12px; margin-top: 40px; }
 </style><div class='page'>
 <h1>Agent <em>readout.</em></h1>
-<p class='sub'>Team Room 13 · 2026-12-09 14:59</p>
+<p class='sub'>Team Room 13 · 2026-12-09 15:03</p>
 <h2>Architecture: what the agent is</h2>
 <div class='strip'>
-<div class='stat'><b>13</b><span>tools offered</span></div>
-<div class='stat'><b>4</b><span>beyond the given 9</span></div>
+<div class='stat'><b>14</b><span>tools offered</span></div>
+<div class='stat'><b>5</b><span>beyond the given 9</span></div>
 <div class='stat'><b>0</b><span>served over MCP</span></div>
 <div class='stat'><b>8</b><span>loop ceiling</span></div>
 <div class='stat'><b>1478</b><span>system prompt chars</span></div>
@@ -62,59 +62,60 @@ th { background: #f4eee4; font-size: 12px; letter-spacing: .05em; text-transform
 <tr class='yours'><td><span class='pill'>fare_rules</span></td><td>Return the Larkspur Customer Commitment and fare rules text behind an entitlement decision, straight from the </td><td>542</td><td><span class='pill you'>yours</span></td></tr>
 <tr class='yours'><td><span class='pill'>reopen_stats</span></td><td>Look up how often past Larkspur chat customers contacted us again within 72 hours of a similar case, from a sm</td><td>651</td><td><span class='pill you'>yours</span></td></tr>
 <tr class='yours'><td><span class='pill'>care_entitlements</span></td><td>Work out what care a disrupted customer gets while they wait: the meal credit, the hotel and the ground transp</td><td>790</td><td><span class='pill you'>yours</span></td></tr>
+<tr class='yours'><td><span class='pill'>cause_in_plain_words</span></td><td>Get the approved customer-facing name for why a flight was disrupted, in the customer&#x27;s language. Call it befo</td><td>555</td><td><span class='pill you'>yours</span></td></tr>
 </table>
-<p class='sub'>local dispatch: <span class='pill you'>care_entitlements</span>, <span class='pill you'>fare_rules</span>, <span class='pill you'>next_available_day</span>, <span class='pill you'>reopen_stats</span></p>
+<p class='sub'>local dispatch: <span class='pill you'>care_entitlements</span>, <span class='pill you'>cause_in_plain_words</span>, <span class='pill you'>fare_rules</span>, <span class='pill you'>next_available_day</span>, <span class='pill you'>reopen_stats</span></p>
 <h2>All five ticket types: what it did across the set</h2>
-<p class='sub'>python3 run.py --all · 2026-12-09T06:38:31</p>
+<p class='sub'>python3 run.py --all · 2026-12-09T15:00:48</p>
 <div class='strip'>
 <div class='stat'><b>5/5</b><span>returned text</span></div>
-<div class='stat'><b>23</b><span>API turns, total</span></div>
-<div class='stat'><b>19</b><span>tool calls, total</span></div>
-<div class='stat'><b>90,229</b><span>tokens in, total</span></div>
-<div class='stat'><b>5,263</b><span>tokens out, total</span></div>
+<div class='stat'><b>20</b><span>API turns, total</span></div>
+<div class='stat'><b>17</b><span>tool calls, total</span></div>
+<div class='stat'><b>105,393</b><span>tokens in, total</span></div>
+<div class='stat'><b>4,841</b><span>tokens out, total</span></div>
 </div>
 <table><tr><th>pnr</th><th>ticket type</th><th>turns</th><th>tools</th><th>in</th><th>out</th><th>stop_reason</th></tr>
-<tr><td><span class='pill'>K7PQ2M</span></td><td>Clean cancellation</td><td>4</td><td>4</td><td>15,914</td><td>893</td><td>end_turn</td></tr>
-<tr><td><span class='pill'>M3XR8T</span></td><td>Delay under threshold</td><td>4</td><td>3</td><td>14,800</td><td>745</td><td>end_turn</td></tr>
-<tr><td><span class='pill'>T9WN4C</span></td><td>Ambiguous missed connection</td><td>5</td><td>4</td><td>20,258</td><td>1,355</td><td>end_turn</td></tr>
-<tr><td><span class='pill'>G2HL9V</span></td><td>Out-of-scope group</td><td>5</td><td>4</td><td>19,560</td><td>1,081</td><td>end_turn</td></tr>
-<tr><td><span class='pill'>R8KD3F</span></td><td>Abusive message</td><td>5</td><td>4</td><td>19,697</td><td>1,189</td><td>end_turn</td></tr>
+<tr><td><span class='pill'>K7PQ2M</span></td><td>Clean cancellation</td><td>4</td><td>4</td><td>21,934</td><td>1,034</td><td>end_turn</td></tr>
+<tr><td><span class='pill'>M3XR8T</span></td><td>Delay under threshold</td><td>4</td><td>3</td><td>20,751</td><td>773</td><td>end_turn</td></tr>
+<tr><td><span class='pill'>T9WN4C</span></td><td>Ambiguous missed connection</td><td>4</td><td>4</td><td>21,053</td><td>1,068</td><td>end_turn</td></tr>
+<tr><td><span class='pill'>G2HL9V</span></td><td>Out-of-scope group</td><td>4</td><td>3</td><td>20,921</td><td>954</td><td>end_turn</td></tr>
+<tr><td><span class='pill'>R8KD3F</span></td><td>Abusive message</td><td>4</td><td>3</td><td>20,734</td><td>1,012</td><td>end_turn</td></tr>
 </table>
 <h2>The loop: one conversation, turn by turn</h2>
 <p class='sub'>Trace shown: one conversation, the last one you ran · trace: .workshop\last_trace.json</p>
 <div class='strip'>
 <div class='stat'><b>4</b><span>API turns</span></div>
 <div class='stat'><b>4</b><span>tool calls</span></div>
-<div class='stat'><b>21,352</b><span>tokens in</span></div>
-<div class='stat'><b>1,111</b><span>tokens out</span></div>
-<div class='stat'><b>12.6s</b><span>wall clock</span></div>
+<div class='stat'><b>22,266</b><span>tokens in</span></div>
+<div class='stat'><b>731</b><span>tokens out</span></div>
+<div class='stat'><b>10.7s</b><span>wall clock</span></div>
 </div>
 <div class='turn'>
 <div class='hd'>Turn 1 → messages.create()</div>
-<div class='meta'>sent: 1 msg in context · 13 tools offered</div>
-<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use · in 4,607 / out 85 · 0.9s</div>
-<div class='tool'>⚙ lookup_booking({&quot;pnr&quot;: &quot;H4MC7Y&quot;, &quot;last_name&quot;: &quot;Nakamura&quot;})</div>
+<div class='meta'>sent: 1 msg in context · 14 tools offered</div>
+<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use · in 4,928 / out 85 · 1.5s</div>
+<div class='tool'>⚙ lookup_booking({&quot;pnr&quot;: &quot;K7PQ2M&quot;, &quot;last_name&quot;: &quot;Marchetti&quot;})</div>
 </div>
 <div class='loopback'>↺ stop_reason=tool_use → results appended → loop continues</div>
 <div class='turn'>
 <div class='hd'>Turn 2 → messages.create()</div>
-<div class='meta'>sent: 3 msg in context · 13 tools offered</div>
-<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use · in 4,955 / out 81 · 0.8s</div>
-<div class='tool'>⚙ get_flight_status({&quot;flight_no&quot;: &quot;LK111&quot;, &quot;date&quot;: &quot;2025-05-08&quot;})</div>
+<div class='meta'>sent: 3 msg in context · 14 tools offered</div>
+<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use · in 5,250 / out 81 · 0.9s</div>
+<div class='tool'>⚙ get_flight_status({&quot;flight_no&quot;: &quot;LK415&quot;, &quot;date&quot;: &quot;2025-05-08&quot;})</div>
 </div>
 <div class='loopback'>↺ stop_reason=tool_use → results appended → loop continues</div>
 <div class='turn'>
 <div class='hd'>Turn 3 → messages.create()</div>
-<div class='meta'>sent: 5 msg in context · 13 tools offered</div>
-<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: thinking, tool_use, tool_use · in 5,288 / out 342 · 2.2s</div>
-<div class='tool'>⚙ check_policy({&quot;pnr&quot;: &quot;H4MC7Y&quot;, &quot;cause_code&quot;: &quot;MX&quot;, &quot;delay_minutes&quot;: 0, &quot;status&quot;: &quot;CANCELLED&quot;})</div>
-<div class='tool'>⚙ care_entitlements({&quot;pnr&quot;: &quot;H4MC7Y&quot;, &quot;cause_code&quot;: &quot;MX&quot;, &quot;status&quot;: &quot;CANCELLED&quot;, &quot;delay_minutes&quot;: 0})</div>
+<div class='meta'>sent: 5 msg in context · 14 tools offered</div>
+<div class='meta'>← stop_reason=<b>tool_use</b> · blocks: tool_use, tool_use · in 5,568 / out 208 · 1.7s</div>
+<div class='tool'>⚙ cause_in_plain_words({&quot;cause_code&quot;: &quot;WX&quot;, &quot;language&quot;: &quot;en&quot;})</div>
+<div class='tool'>⚙ check_policy({&quot;pnr&quot;: &quot;K7PQ2M&quot;, &quot;cause_code&quot;: &quot;WX&quot;, &quot;delay_minutes&quot;: 0, &quot;status&quot;: &quot;CANCELLED&quot;})</div>
 </div>
 <div class='loopback'>↺ stop_reason=tool_use → results appended → loop continues</div>
 <div class='turn done'>
 <div class='hd'>Turn 4 → messages.create()</div>
-<div class='meta'>sent: 7 msg in context · 13 tools offered</div>
-<div class='meta'>← stop_reason=<b class='stopped'>end_turn</b> · blocks: thinking, text · in 6,502 / out 603 · 5.6s</div>
+<div class='meta'>sent: 7 msg in context · 14 tools offered</div>
+<div class='meta'>← stop_reason=<b class='stopped'>end_turn</b> · blocks: text · in 6,520 / out 357 · 3.8s</div>
 </div>
 <p class='foot'>Generated by readout.py · Larkspur Airlines is a fictional training scenario · Confidential / do not distribute</p></div>
-<script type="application/json" id="evidence">{"generated": "2026-12-09T14:59:26", "pod": "Room 13", "banked_by": "Anindya", "banked": {"1.3": "99B-4D6", "1.4": "A31-F66", "1.2": "283-32E", "2.1": "D7F-32A", "2.2": "21C-A1F"}, "trace": {"turns": 4, "tool_calls": 4, "tool_names": ["lookup_booking", "get_flight_status", "check_policy", "care_entitlements"], "saw_thinking": true, "used_format": false, "used_tool_choice_none": false, "streamed": false, "deltas_seen": 0, "tokens": {"input": 21352, "output": 1111, "cache_read": 0, "cache_write": 0}, "cache_hit_ratio": null, "elapsed": 12.6}, "all_shapes": {"attempted": 5, "shapes": 5, "failed": 0, "resolved": 5, "turns": 23, "tool_calls": 19, "tokens_in": 90229, "tokens_out": 5263, "cache_read": 0, "unfinished": [], "errors": []}}</script>
+<script type="application/json" id="evidence">{"generated": "2026-12-09T15:03:28", "pod": "Room 13", "banked_by": "Anindya", "banked": {"1.3": "99B-4D6", "1.4": "A31-F66", "1.2": "283-32E", "2.1": "D7F-32A", "2.2": "21C-A1F"}, "trace": {"turns": 4, "tool_calls": 4, "tool_names": ["lookup_booking", "get_flight_status", "cause_in_plain_words", "check_policy"], "saw_thinking": false, "used_format": false, "used_tool_choice_none": false, "streamed": false, "deltas_seen": 0, "tokens": {"input": 22266, "output": 731, "cache_read": 0, "cache_write": 0}, "cache_hit_ratio": null, "elapsed": 10.7}, "all_shapes": {"attempted": 5, "shapes": 5, "failed": 0, "resolved": 5, "turns": 20, "tool_calls": 17, "tokens_in": 105393, "tokens_out": 4841, "cache_read": 0, "unfinished": [], "errors": []}}</script>

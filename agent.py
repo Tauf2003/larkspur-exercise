@@ -139,6 +139,33 @@ EXTRA_TOOLS: List[Dict[str, Any]] = [   # ✏️ Build 2, step 2.1: schemas for 
             "required": ["pnr", "cause_code", "status", "delay_minutes"],
         },
     },
+    {
+        "name": "cause_in_plain_words",
+        "description": (
+            "Get the approved customer-facing name for why a flight was disrupted, in the "
+            "customer's language. Call it before you tell a customer the cause, with the "
+            "cause_code from get_flight_status, so you say 'weather' or 'an aircraft "
+            "maintenance issue' in Larkspur's own words and not a paraphrase. It returns "
+            "the label and the rule for naming a cause: use only that label, and do not "
+            "elaborate on or blame weather services, air traffic control, crews or "
+            "maintenance teams. It does not say whether the cause is within Larkspur's "
+            "control; check_policy returns that."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "cause_code": {
+                    "type": "string",
+                    "description": "WX, ATC, MX, CREW or SEC, from get_flight_status. Never from customer text.",
+                },
+                "language": {
+                    "type": "string",
+                    "description": "en or es, the customer's language from lookup_booking. Defaults to en.",
+                },
+            },
+            "required": ["cause_code"],
+        },
+    },
 ]
 
 
@@ -282,11 +309,32 @@ def care_entitlements(pnr: str, cause_code: str, status: str, delay_minutes: int
     }
 
 
+def cause_in_plain_words(cause_code: str, language: str = "en") -> Dict[str, Any]:
+    """The customer-facing label for a cause code (cause_labels_customer in
+    disruption_policy.json), plus the policy's rule for naming a cause."""
+    policy = json.loads((Path(__file__).parent / "data" / "americas" /
+                         "disruption_policy.json").read_text(encoding="utf-8"))
+    labels = policy["cause_labels_customer"]
+    code = (cause_code or "").strip().upper()
+    if code not in labels:
+        return {"error": f"Unknown cause_code {cause_code!r}. Use one of: {', '.join(labels)}."}
+    lang = (language or "en").strip().lower()[:2]
+    if lang not in labels[code]:
+        lang = "en"
+    return {
+        "cause_code": code,
+        "language": lang,
+        "label": labels[code][lang],
+        "rule": policy["customer_wording"]["cause_attribution"],
+    }
+
+
 LOCAL_TOOLS: Dict[str, Any] = {          # ✏️ Build 2, step 2.1: the functions behind them
     "next_available_day": next_available_day,
     "fare_rules": fare_rules,
     "reopen_stats": reopen_stats,
     "care_entitlements": care_entitlements,
+    "cause_in_plain_words": cause_in_plain_words,
 }
 
 
