@@ -193,6 +193,28 @@ EXTRA_TOOLS: List[Dict[str, Any]] = [   # ✏️ Build 2, step 2.1: schemas for 
             "required": ["origin", "dest", "date"],
         },
     },
+    {
+        "name": "seats_left",
+        "description": (
+            "Get the free seats in each cabin (Y economy and J premium) on one specific "
+            "Larkspur flight. Call it when the customer or you already have a flight "
+            "number and date and the only question is whether there is room, for example "
+            "'are there still seats on LK417?' or before offering a flight you did not "
+            "get from search_alternatives. It needs the flight number and the local "
+            "departure date. It returns the seat count for Y and J, the flight's status, "
+            "and says plainly when the flight is not in the schedule. It counts seats "
+            "for one passenger, holds nothing and books nothing; hold_seat is what "
+            "reserves a seat, and a cancelled flight has no usable seats."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "flight_no": {"type": "string", "description": "Flight number such as LK417"},
+                "date": {"type": "string", "description": "YYYY-MM-DD, the local departure date of that flight"},
+            },
+            "required": ["flight_no", "date"],
+        },
+    },
 ]
 
 
@@ -407,6 +429,36 @@ def departures_in_window(origin: str, dest: str, date: str, start_time: str = "0
     }
 
 
+def seats_left(flight_no: str, date: str) -> Dict[str, Any]:
+    """Free seats per cabin (seats_left_Y, seats_left_J) for one flight on one
+    date, from flights.csv."""
+    path = Path(__file__).parent / "data" / "americas" / "flights.csv"
+    with open(path, encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    flight_no, date = (flight_no or "").strip().upper(), (date or "").strip()
+    if not flight_no or not date:
+        return {"error": "flight_no and date are both required, e.g. LK417 and 2025-05-08."}
+
+    row = next((r for r in rows if r["flight_no"] == flight_no and r["date"] == date), None)
+    if row is None:
+        dates = sorted({r["date"] for r in rows})
+        known = any(r["flight_no"] == flight_no for r in rows)
+        return {"error": (f"No {flight_no} on {date} in the schedule. "
+                          + (f"That flight number exists on other dates; the schedule covers {dates[0]} to {dates[-1]}."
+                             if known else f"No flight with that number. The schedule covers {dates[0]} to {dates[-1]}."))}
+
+    flying = row["status"] in ("ON_TIME", "DELAYED")
+    result = {
+        "flight_no": row["flight_no"], "date": row["date"],
+        "origin": row["origin"], "dest": row["dest"], "status": row["status"],
+        "seats_left": {"Y": int(row["seats_left_Y"]), "J": int(row["seats_left_J"])},
+        "note": "Seats counted for one passenger; nothing is held or booked.",
+    }
+    if not flying:
+        result["note"] = f"This flight is {row['status']}; its seat counts are not usable."
+    return result
+
+
 LOCAL_TOOLS: Dict[str, Any] = {          # ✏️ Build 2, step 2.1: the functions behind them
     "next_available_day": next_available_day,
     "fare_rules": fare_rules,
@@ -414,6 +466,7 @@ LOCAL_TOOLS: Dict[str, Any] = {          # ✏️ Build 2, step 2.1: the functio
     "care_entitlements": care_entitlements,
     "cause_in_plain_words": cause_in_plain_words,
     "departures_in_window": departures_in_window,
+    "seats_left": seats_left,
 }
 
 
