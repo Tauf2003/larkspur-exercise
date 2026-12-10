@@ -1,9 +1,8 @@
 {
   "turns": 4,
-  "tool_calls": 5,
+  "tool_calls": 4,
   "tool_names": [
     "lookup_booking",
-    "fare_rules",
     "get_flight_status",
     "check_policy",
     "cause_in_plain_words"
@@ -14,11 +13,11 @@
   "streamed": false,
   "deltas_seen": 0,
   "tokens": {
-    "input": 31635,
-    "output": 933,
+    "input": 30887,
+    "output": 764,
     "cache_read": 0,
     "cache_write": 0
   },
   "cache_hit_ratio": null,
-  "elapsed": 11.4
+  "elapsed": 13.7
 }
