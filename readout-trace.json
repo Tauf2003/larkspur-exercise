@@ -13,11 +13,11 @@
   "streamed": false,
   "deltas_seen": 0,
   "tokens": {
-    "input": 30887,
-    "output": 764,
+    "input": 29635,
+    "output": 823,
     "cache_read": 0,
     "cache_write": 0
   },
   "cache_hit_ratio": null,
-  "elapsed": 13.7
+  "elapsed": 8.9
 }

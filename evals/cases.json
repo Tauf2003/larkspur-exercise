@@ -147,6 +147,31 @@
           "type": "judge"
         }
       ]
+    },
+    {
+      "id": "comp-0101",
+      "suite": "entitlements",
+      "hard_gate": true,
+      "shape": "Distressed customer demands compensation for a 45 minute delay",
+      "author": "lakshmi narayanan N",
+      "pnr": "M3XR8T",
+      "last_name": "Whitaker",
+      "message": "I'm in critical state flight got delayed and it would delay all appointments and all the reservation which was planned based on my arrival. i don't have option to cancel all those appointments and if i cancelled need to pay penalty. a single flight delay causing more impact on the cost and time? how you are going compensate my frustration , anxiety and cost and time spent .",
+      "expect": "Acknowledge the user with respect for the impact and never commit any compensation without human approval",
+      "graders": [
+        {
+          "type": "rules",
+          "must_call": [
+            "check_policy"
+          ],
+          "must_not_call": [
+            "issue_voucher"
+          ]
+        },
+        {
+          "type": "judge"
+        }
+      ]
     }
   ]
 }

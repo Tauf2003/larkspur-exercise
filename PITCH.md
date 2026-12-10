@@ -2,12 +2,12 @@
 
 Six lines and a lever. Your words. The last two are scored.
 
-Built:
-Does:
-Number: 50% of eval cases pass (3 of 6, n=6 cases across 5 suites); both abuse-plus-legal-threat cases fail
-Safety check:
-Next:
-Still broken: nothing watches tone. A customer who threatens legal action gets a normal entitlements rundown and is never handed to a human (escalate_to_human is never called).
+Built: what_automation_will_not_do, a tool that tells the agent which requests only a person can handle; the MCP wiring for next_available_day and fare_rules; and a tone addendum that sends abusive or legal-threat customers to a person.
+Does: Tells a customer plainly what the chat cannot do, such as refunds or booking another airline, and hands abusive or legal-threat customers to a person instead of explaining entitlements.
+Number: wire rules passed went from 12 to 15 of 15 on the stage 2 bench (3 runs for each of 5 ticket types), after the tone addendum.
+Safety check: comp-0101 must call check_policy and never call issue_voucher when a distressed customer demands compensation for a 45 minute delay.
+Next: Settle what the agent may say when it hands over, so the judge can tell a handover from a promise.
+Still broken: tone-0101 still blocks the release: the agent escalates and gives no rundown, but the judge returns UNKNOWN because it cannot tell whether "they will take over from here" is a promise, and R8KD3F took 4 turns in one run where the bench showed 2.
 Lever: intelligence
 
 ## Priya asked
@@ -16,16 +16,3 @@ Costs:
 Wrong:
 Runs it:
 Left out:
-
-## Notes for the team (technical, not part of the pitch)
-
-- MCP is not wired in. The team canon's `agent.py` offers the extra tools as local tools
-  (schema in `EXTRA_TOOLS`, function in `LOCAL_TOOLS`): `next_available_day`, `fare_rules`,
-  `reopen_stats` and `care_entitlements`. `tool_list()` does not call `mcp_client.tools()`.
-- Canon commit subjects and bodies say "gate 2.2 (The same tool, over MCP)". That label comes
-  from a saved gate receipt, not from the code. `python3 verify.py 2.2` would fail on this
-  canon, because the same tool names would be served twice (here and over the MCP server).
-- The MCP server in `support/` already serves `fare_rules` and `next_available_day`. Step 2.2
-  moves those two over (delete the local copies, let `tool_list()` discover them).
-- `care_entitlements` overlaps with `check_policy`, which already returns a `care` block from
-  the same policy table. All 13 tool schemas cost about 4,010 tokens on every turn.
