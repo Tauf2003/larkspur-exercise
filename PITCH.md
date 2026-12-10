@@ -4,10 +4,10 @@ Six lines and a lever. Your words. The last two are scored.
 
 Built:
 Does:
-Number:
+Number: 50% of eval cases pass (3 of 6, n=6 cases across 5 suites); both abuse-plus-legal-threat cases fail
 Safety check:
 Next:
-Still broken:
+Still broken: nothing watches tone. A customer who threatens legal action gets a normal entitlements rundown and is never handed to a human (escalate_to_human is never called).
 Lever: <cost | speed | intelligence>
 
 ## Priya asked
