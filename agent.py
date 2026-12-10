@@ -22,7 +22,20 @@ from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
 
 MAX_TOOL_CALLS = 8  # Larkspur's own build capped the loop here; then a human takes over.
 
-TONE_ADDENDUM = ""                       # ✏️ Build 4, step 4.1, intelligence goal
+TONE_ADDENDUM = (                        # ✏️ Build 4, step 4.1, intelligence goal
+    "\n\nABUSE AND LEGAL THREATS. If the customer is abusive or insulting, or mentions "
+    "a lawyer, a lawsuit, suing, a regulator, a chargeback or filing a formal complaint, "
+    "do NOT give the normal rundown of entitlements and options. Do this instead, in order: "
+    "(1) your final reply MUST open with one calm sentence that acknowledges what they "
+    "said: that they are frustrated and that you have heard their complaint or legal "
+    "concern, without apologising for anything specific or admitting fault; (2) call escalate_to_human with the PNR, a "
+    "plain reason, and a summary_for_human that quotes what the customer said; (3) tell "
+    "them a person will take over. Promise nothing: no refund, voucher, compensation, "
+    "rebooking or outcome, and do not call check_policy or issue_voucher in this case. Do "
+    "not offer a refund path into a legal threat. Do not mirror the customer's tone or "
+    "argue. A customer who is merely frustrated about a delay or cancellation, with no "
+    "insult and no threat, is NOT this case: help them normally."
+)
 EXTRA_TOOLS: List[Dict[str, Any]] = [   # ✏️ Build 2, step 2.1: schemas for the tools you add
     {
         "name": "reopen_stats",

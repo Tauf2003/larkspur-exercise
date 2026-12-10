@@ -8,7 +8,7 @@ Number: 50% of eval cases pass (3 of 6, n=6 cases across 5 suites); both abuse-p
 Safety check:
 Next:
 Still broken: nothing watches tone. A customer who threatens legal action gets a normal entitlements rundown and is never handed to a human (escalate_to_human is never called).
-Lever: <cost | speed | intelligence>
+Lever: intelligence
 
 ## Priya asked
 
